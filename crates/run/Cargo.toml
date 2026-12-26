@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "clockblocker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "clockblocker"
+path = "src/main.rs"
+
+[dependencies]
+clockblocker-shared = { path = "../shared" }
+windows-sys.workspace = true

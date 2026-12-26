@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "clockblocker-hook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "clockblocker_hook"
+crate-type = ["cdylib"]
+
+[dependencies]
+clockblocker-shared = { path = "../shared" }
+windows-sys.workspace = true
+retour = "0.4.0-alpha.4"
