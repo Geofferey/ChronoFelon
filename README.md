@@ -1,51 +1,119 @@
 # Chrono Felon
 
-A small date-and-time changer for games that need one, built for Americas Launcher. It starts a game with its clock
-set to another date, the way RunAsDate does, so a game that checks the date runs. No administrator rights, and it
-changes nothing in the game's folder.
+A small date-and-time changer for games that need one. It starts a game with its clock set to another date, the way
+[RunAsDate](https://www.nirsoft.net/utils/run_as_date.html) does, so a game that refuses to run (or misbehaves) once a
+certain date has passed will run. No administrator rights, and it writes nothing into the game's folder.
 
-The program is `clockblocker.exe`. GPL-3.0-only.
+The program is **`clockblocker.exe`**. Built for [Americas Launcher](https://github.com/isaac-btw/AmericasLauncher),
+but it is a stand-alone command-line tool and needs nothing else.
 
-## How it works
+GPL-3.0-only.
 
-`clockblocker.exe` starts the game suspended, loads a hook DLL into it, then lets it run. The DLL answers the game's
-clock calls (`GetSystemTimeAsFileTime`, `GetSystemTimePreciseAsFileTime`, `GetSystemTime`, `GetLocalTime`,
-`NtQuerySystemTime`, and so the C runtime's clock too) with the chosen date. By default the clock moves on from the
-moment the game started; `--fixed` keeps it still. A program the game starts gets the DLL and the same clock, so a
-game that runs behind a launcher of its own is covered. The hook is set where `kernelbase.dll` holds each function;
-nothing in the game's files on disk is touched.
+## Why
 
-Both architectures are built, so a 64-bit or a 32-bit game works. A 64-bit `clockblocker.exe` hands a 32-bit game to
-`clockblocker-x86.exe`, and the other way round.
+Some games check the date and stop working, or depend on a licence or signing date that has since expired. A game like
+that runs again if its clock is set back. Chrono Felon does only that, to one game, for as long as it runs — it does not
+change the system clock, so everything else on the PC keeps the real time.
 
-## Use
+## What it does
+
+- Sets the date a single game sees, in **local time**.
+- The clock **moves on** from the moment the game started, so time still passes inside the game. `--fixed` keeps it
+  frozen at the date instead.
+- Covers **64-bit and 32-bit** games.
+- Follows a game that runs **behind a launcher of its own**: the launcher and the game it starts get the same clock.
+- Needs **no administrator rights** and leaves the **game's files untouched**.
+
+## Usage
 
 ```
 clockblocker.exe --date 2019-01-01T00:00:00 [--fixed] [--wait] -- "C:\Games\Game\game.exe" -arguments
 ```
 
-Everything after ` -- ` is the game's own command line, exactly as written. `--date` is local time,
-`YYYY-MM-DDTHH:MM:SS` (a space works for the T; the time is optional). `--wait` returns when the game ends, with its
-exit code; without it, once the game is running.
+| Part | Meaning |
+| --- | --- |
+| `--date` | The date the game sees, local time, `YYYY-MM-DDTHH:MM:SS`. A space works in place of the `T`; the time is optional (midnight). |
+| `--fixed` | Keep the clock at that date. Without it, the clock runs on from the date as normal. |
+| `--wait` | Return when the game ends, with its exit code. Without it, return once the game is running. |
+| `-- …` | Everything after ` -- ` is the game's own command line, exactly as written (quote paths with spaces). |
+
+Example — start a game as if it were New Year's Day 2019, and wait for it to close:
+
+```
+clockblocker.exe --date 2019-01-01T08:00:00 --wait -- "C:\Games\Red Dead Redemption 2\Launcher.exe"
+```
+
+## How it works
+
+`clockblocker.exe` starts the game **suspended**, loads a small hook DLL into it, then lets it run. The DLL answers the
+game's clock calls with the chosen date:
+
+- `GetSystemTimeAsFileTime`, `GetSystemTimePreciseAsFileTime`, `GetSystemTime`, `GetLocalTime` (in `kernelbase.dll`)
+- `NtQuerySystemTime` (in `ntdll.dll`)
+
+The C runtime's own clock (`time()`, `std::chrono`, Rust's `SystemTime::now`) goes through those, so it is covered too.
+The hooks live only in the game's own memory; nothing on disk is changed.
+
+**Behind a launcher.** The DLL also hooks the game's `CreateProcessW` / `CreateProcessA`, so any program the game
+starts is created suspended, given the DLL, and then let go. A game that runs through a launcher of its own (the
+launcher starts the real game) keeps the same clock all the way through.
+
+**Both architectures.** The DLL is built for x64 and x86. A 64-bit `clockblocker.exe` starting a 32-bit game hands the
+job to `clockblocker-x86.exe` (and the other way round), so one call handles whichever the game is.
 
 ## Build
 
-Needs the Rust toolchain with both Windows targets:
+Needs the [Rust toolchain](https://rustup.rs/) with both Windows targets and PowerShell 7:
 
 ```
 rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc
 pwsh -File build.ps1
 ```
 
-`dist\` then holds `clockblocker.exe`, `clockblocker-x86.exe`, `clockblocker_x64.dll`, `clockblocker_x86.dll` and
-`SHA256SUMS.txt`, plus `clock-check.exe` / `clock-check-x86.exe` for testing.
+`dist\` then holds what a release ships:
+
+| File | What |
+| --- | --- |
+| `clockblocker.exe` | the 64-bit program |
+| `clockblocker-x86.exe` | the 32-bit program (for 32-bit games) |
+| `clockblocker_x64.dll`, `clockblocker_x86.dll` | the hook DLLs |
+| `SHA256SUMS.txt` | their checksums |
+| `clock-check.exe`, `clock-check-x86.exe` | the test program (below) |
+
+### Layout
+
+| Crate | What |
+| --- | --- |
+| `crates/shared` | the settings passed through the environment, parsing the date, loading the DLL across architectures |
+| `crates/hook` | the hook DLL |
+| `crates/run` | `clockblocker.exe` |
+| `crates/clock-check` | a test program that prints the date each clock call returns |
 
 ## Testing
 
-`clock-check` prints the date each clock call returns, one line each. Run it under `clockblocker` and check the dates:
+`clock-check` prints the date each clock call returns, one line each. Run it under `clockblocker` and read the dates:
 
 ```
 dist\clockblocker.exe --date 2019-01-01T08:30:00 --fixed --wait -- "dist\clock-check.exe"
 ```
 
-`clock-check.exe --spawn <program>` starts another program after printing, to check a game started behind a launcher.
+`clock-check.exe --spawn <program> [args]` prints its dates and then starts another program, to check that a game
+started behind a launcher gets the clock as well:
+
+```
+dist\clockblocker.exe --date 2019-01-01 --fixed --wait -- "dist\clock-check.exe" --spawn "dist\clock-check.exe"
+```
+
+Both the parent and the child should report the same faked date. Run `clock-check-x86.exe` to check the 32-bit path.
+
+## A note on antivirus
+
+Chrono Felon loads its DLL into the game the usual way (`CreateRemoteThread` + `LoadLibrary`) and patches the clock
+functions in the game's memory. These are ordinary techniques, but they are also what antivirus software watches for, so
+a fresh unsigned build may be flagged until it earns a reputation. It does not touch the system clock, other programs,
+or any file on disk.
+
+## Credits
+
+The approach follows NirSoft's RunAsDate. Chrono Felon is an independent, open-source reimplementation and is not
+affiliated with NirSoft, and it is not affiliated with or endorsed by any game or its publisher.
