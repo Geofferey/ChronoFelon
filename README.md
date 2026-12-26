@@ -1,10 +1,10 @@
-# ClockBlocker
+# Chrono Felon
 
 A small date-and-time changer for games that need one, built for Americas Launcher. It starts a game with its clock
 set to another date, the way RunAsDate does, so a game that checks the date runs. No administrator rights, and it
 changes nothing in the game's folder.
 
-GPL-3.0-only.
+The program is `clockblocker.exe`. GPL-3.0-only.
 
 ## How it works
 
