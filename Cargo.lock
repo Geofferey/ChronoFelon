@@ -16,7 +16,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "clock-check"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clockblocker-shared",
  "windows-sys 0.59.0",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "clockblocker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clockblocker-shared",
  "windows-sys 0.59.0",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "clockblocker-hook"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clockblocker-shared",
  "retour",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "clockblocker-shared"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "windows-sys 0.59.0",
 ]

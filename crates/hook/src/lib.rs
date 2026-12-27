@@ -37,6 +37,8 @@ struct Clock {
     /// The real UTC time the date stands for.
     epoch: i64,
     fixed: bool,
+    /// The real UTC time from which this program reads the real time again.
+    until: Option<i64>,
 }
 
 static CLOCK: OnceLock<Clock> = OnceLock::new();
@@ -67,7 +69,15 @@ fn real_now() -> i64 {
 /// What the game reads as the UTC time now.
 fn fake_now() -> i64 {
     let clock = CLOCK.get().expect("the clock is set before any hook");
-    if clock.fixed { clock.date } else { clock.date + (real_now() - clock.epoch) }
+    if clock.fixed && clock.until.is_none() {
+        return clock.date;
+    }
+    let now = real_now();
+    match clock.until {
+        Some(until) if now >= until => now,
+        _ if clock.fixed => clock.date,
+        _ => clock.date + (now - clock.epoch),
+    }
 }
 
 unsafe extern "system" fn fake_filetime(out: *mut FILETIME) {
@@ -165,11 +175,13 @@ unsafe fn hook<T: Function>(modules: &[&str], name: &[u8], detour: T) -> Option<
 }
 
 unsafe fn install(module: HMODULE) {
-    let Ok(date) = std::env::var(shared::ENV_DATE) else { return };
-    let Some(date) = shared::parse_local_date(&date) else { return };
-    let epoch = std::env::var(shared::ENV_EPOCH).ok().and_then(|e| e.parse().ok()).unwrap_or_else(real_now);
+    shared::Handover::receive(); // a program that already ran when it got the DLL
+    let number = |name| std::env::var(name).ok().and_then(|value| value.parse::<i64>().ok());
+    let Some(date) = number(shared::ENV_DATE) else { return };
+    let epoch = number(shared::ENV_EPOCH).unwrap_or_else(real_now);
+    let until = number(shared::ENV_RETURN).map(|seconds| real_now().saturating_add(seconds.saturating_mul(10_000_000)));
     let fixed = std::env::var(shared::ENV_FIXED).is_ok_and(|v| v == "1");
-    let _ = CLOCK.set(Clock { date, epoch, fixed });
+    let _ = CLOCK.set(Clock { date, epoch, fixed, until });
 
     let mut path = vec![0u16; 32768];
     let length = GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) as usize;

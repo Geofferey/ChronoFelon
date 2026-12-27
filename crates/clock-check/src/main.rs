@@ -2,6 +2,7 @@
 //! A test program: prints the date each clock call answers, one line each, so a test can see the date arrive.
 //!
 //!   clock-check.exe              the clock calls, in this process
+//!   clock-check.exe --again N    waits N seconds first, then prints them a second time, and its folder
 //!   clock-check.exe --spawn X    then starts X (with its own arguments after it) and waits for it, as a launcher does
 
 use clockblocker_shared as shared;
@@ -23,6 +24,18 @@ fn from_ticks(ticks: i64) -> SYSTEMTIME {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    show_all();
+    if let Some(seconds) = args.iter().position(|a| a == "--again").and_then(|i| args.get(i + 1)?.parse().ok()) {
+        std::thread::sleep(std::time::Duration::from_secs(seconds));
+        println!("again");
+        show_all();
+        println!("folder: {}", std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default());
+    }
+    spawn(&args);
+}
+
+fn show_all() {
     unsafe {
         let mut ft: FILETIME = std::mem::zeroed();
         GetSystemTimeAsFileTime(&mut ft);
@@ -45,8 +58,9 @@ fn main() {
     // Rust's own clock, as a game's runtime library reads it.
     let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     show("SystemTime::now (UTC)", from_ticks(unix * 10_000_000 + 116_444_736_000_000_000));
+}
 
-    let args: Vec<String> = std::env::args().collect();
+fn spawn(args: &[String]) {
     if let Some(i) = args.iter().position(|a| a == "--spawn") {
         let rest = args[i + 1..].iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(" ");
         let mut command = shared::wide(rest);
